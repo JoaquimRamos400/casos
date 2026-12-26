@@ -10,6 +10,7 @@ import { quizItem, brief, cl } from './conceitos.js';
 import { FAM, feeder, blank, itemHTML, mark, explain, input, rec } from './aptroom.js';
 import { ring, pct, conceptPct, all, note, FAMS, MATHS } from './ready.js';
 import { book, slow, ORD } from './livro.js';
+import { passar } from './passar.js';
 
 const app = $('app'), tabs = $('tabs'), A = Object.keys(MATH).filter(k => k[0] === 'A'), GR = Object.keys(EXHIBITS), RS = RNG(newSeed());
 const li = () => cl() === 'en' ? 1 : 0, T = (pt, en) => li() ? en : pt, L = a => esc(a[li()]), rw = h => '<div lang="' + T('pt-PT', 'en') + '">' + h + '</div>';
@@ -116,10 +117,12 @@ function estudar() {
   if (c) { const i = B.indexOf(c), n = B[i + 1]; return '<div class="volta">' + btn('ler', '‹ Estudar', 'quiet') + lg() + '</div>' + rw('<div class="bk"><h1>' + c.t + '</h1>' + c.h + (c.a ? c.a.map(a => a.h).join('') : '') + '</div>' + (n ? '<p>' + btn('ler', T('A seguir: ', 'Next: ') + n.t + ' ›', '', 'c/' + n.id) + '</p>' : '')); }
   return '<div class="volta"><h1>Estudar</h1>' + lg() + '</div>' + rw(Object.keys(GROUPS).map(g => '<h2>' + L(GROUPS[g]) + '</h2><div class="linhas">' + ORD.filter(k => CONCEPTS[k].g === g).map(k => row('ler', 'k/' + k, L(CONCEPTS[k].t), L(CONCEPTS[k].d), conceptPct(k))).join('') + '</div>').join('') + '<h2>' + T('Livro de estudo', 'Study book') + '</h2><div class="linhas">' + B.map((c, i) => row('ler', 'c/' + c.id, (i ? i + '. ' : '') + c.t, '')).join('') + '</div>');
 }
+const LIGA = passar('tel');
 function progresso() {
-  const l = [...[...A, ...MATHS].map(k => [k, MATH[k].n, pct(k), 'mat/' + k]), ...GR.map(k => ['X_' + k, EXHIBITS[k].n, pct('X_' + k), 'gra/' + k]), ...FAMS.map(k => [k, FAM()[k][0], pct(k), 'fam/' + k])].sort((a, b) => a[2] - b[2]), tot = sessions(), n = tot.reduce((a, s) => a + (s.of || 0), 0);
+  if (page?.liga) return '<div class="volta">' + btn('tab', '‹ Progresso', 'quiet', 'progresso') + '</div><h1>' + LIGA.title + '</h1>' + LIGA.html();
+  const l = [...[...A, ...MATHS].map(k => [k, MATH[k].n, pct(k), 'mat/' + k]), ...GR.map(k => ['X_' + k, EXHIBITS[k].n, pct('X_' + k), 'gra/' + k]), ...FAMS.map(k => [k, FAM()[k][0], pct(k), 'fam/' + k])].sort((a, b) => a[2] - b[2]), tot = sessions(), n = tot.reduce((a, s) => a + (s.items?.length || 0) + (s.q?.length || 0), 0);
   const sec = (t, f) => '<h2>' + t + '</h2><div class="linhas">' + l.filter(f).map(x => row('um', x[3], esc(x[1]), note(x[0]), x[2])).join('') + '</div>';
-  return '<h1>Progresso</h1>' + semana() + '<p>' + (n ? n + (n === 1 ? ' pergunta em ' : ' perguntas em ') + Math.max(1, Math.round(mins(tot))) + ' min neste telemóvel.' : 'Ainda não respondeste a nada neste telemóvel.') + ' Este progresso fica só aqui e não entra nas rodinhas do computador.</p><p>Em cada grupo, o mais fraco vem primeiro. Toca para o treinar.</p>' + sec('Contas', x => x[3][0] === 'm') + sec('Gráficos', x => x[3][0] === 'g') + sec('Testes de lógica', x => x[3][0] === 'f') + '<h2>Língua das perguntas</h2><p>As correções ficam sempre em português.</p><p class="acts">' + [['mix', 'Inglês'], ['pt', 'Português']].map(([m, t]) => '<button type="button" data-a="modo" data-d="' + m + '" aria-pressed="' + ((prefs().mode === 'pt') === (m === 'pt')) + '">' + t + '</button>').join('') + '</p>';
+  return '<h1>Progresso</h1>' + semana() + '<p>' + (n ? n + (n === 1 ? ' pergunta em ' : ' perguntas em ') + Math.max(1, Math.round(mins(tot))) + ' min de treino.' : 'Ainda não respondeste a nada.') + ' Para somar o telemóvel e o computador, passa o treino de um para o outro.</p><p class="acts">' + btn('liga', LIGA.title, 'main') + '</p><p>Em cada grupo, o mais fraco vem primeiro. Toca para o treinar.</p>' + sec('Contas', x => x[3][0] === 'm') + sec('Gráficos', x => x[3][0] === 'g') + sec('Testes de lógica', x => x[3][0] === 'f') + '<h2>Língua das perguntas</h2><p>As correções ficam sempre em português.</p><p class="acts">' + [['mix', 'Inglês'], ['pt', 'Português']].map(([m, t]) => '<button type="button" data-a="modo" data-d="' + m + '" aria-pressed="' + ((prefs().mode === 'pt') === (m === 'pt')) + '">' + t + '</button>').join('') + '</p>';
 }
 const VIEW = { treinar, estudar, progresso };
 function draw() {
@@ -141,7 +144,7 @@ const ACT = {
   tab(d) { tab = d; page = null; draw(); scrollTo(0, 0); }, serie(d) { serie(SERIES[d], () => ACT.serie(d === 'erros' && !errs().length ? 'rapida' : d)); }, sprint() { serie(['Dois minutos'], ACT.sprint, true); },
   um(d) { const [a, k] = d.split('/'); serie(one(a, k), () => ACT.um(d)); }, ler(d) { const [a, k] = (d || '').split('/'); page = a ? { [a]: k } : null; tab = 'estudar'; draw(); scrollTo(0, 0); },
   key, ok() { if (run.res || !/\d/.test(run.txt)) return; const r = check(run.cur, run.txt); if (r.kind !== 'vazio') answer(r); }, naosei() { if (!run.res) answer({ ok: false, dk: true, kind: 'dk', msg: '', ans: -1 }); }, opt(d) { if (!run.res) answer({ ok: +d === run.cur.right, a: +d }); },
-  seg: next, sair() { if (run.done.length) { run.over = true; draw(); scrollTo(0, 0); } else quit(); }, fechar: quit, outra() { run.redo(); },
+  seg: next, sair() { if (run.done.length) { run.over = true; draw(); scrollTo(0, 0); } else quit(); }, fechar: quit, liga() { page = { liga: 1 }; draw(); scrollTo(0, 0); LIGA.shown(); }, ...LIGA.act, outra() { run.redo(); },
   lingua(d) { setPrefs({ concept: d }); draw(); }, modo(d) { setPrefs({ mode: d }); draw(); }, jafiz() { scr.fecha = 1; draw(); }
 };
 const APT = input(() => ({ i: run?.cur?.mode === 'apt' && !run.over ? run.cur : null, st: run?.st, res: run?.res }), r => answer(r), () => { const y = scrollY; draw(); scrollTo(0, y); });
