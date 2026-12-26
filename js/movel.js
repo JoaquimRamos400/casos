@@ -7,11 +7,12 @@ import { EXHIBITS, exhibitItem, render } from './exhibits.js';
 import { refItem } from './sizing.js';
 import { CONCEPTS, GROUPS } from './concepts.js';
 import { quizItem, brief, cl } from './conceitos.js';
-import { FAM, feeder, blank, itemHTML, mark, explain, input, rec } from './aptroom.js';
+import { TODAS, FAM, feeder, blank, itemHTML, mark, explain, input, rec } from './aptroom.js';
 import { ring, pct, conceptPct, all, note, FAMS, MATHS } from './ready.js';
 import { book, slow, ORD } from './livro.js';
 import { passar } from './passar.js';
 import { marca, onde, seguir } from './marca.js';
+import { PARTES, nomes } from './partes.js';
 
 const app = $('app'), tabs = $('tabs'), A = Object.keys(MATH).filter(k => k[0] === 'A'), GR = Object.keys(EXHIBITS), RS = RNG(newSeed());
 const li = () => cl() === 'en' ? 1 : 0, T = (pt, en) => li() ? en : pt, L = a => esc(a[li()]), rw = h => '<div lang="' + T('pt-PT', 'en') + '">' + h + '</div>';
@@ -39,7 +40,8 @@ const tests = (n, fam) => { const wk = 7 * 864e5, feed = feeder(new Set(sessions
 const errs = () => dueErrors().filter(e => MATH[e.type] || EXHIBITS[e.type.replace('X_', '')]);
 const nErr = e => MATH[e.type] ? nMath(e.type, e.id) : nEx(e.type.replace('X_', ''), e.id);
 const SERIES = {
-  rapida: ['Série rápida', () => { const e = errs().slice(0, 2).map(nErr); return [...e, ...RS.shuffle([...pick(4 - e.length, [...A, ...MATHS], byErr()).map(t => nMath(t)), nEx(pick(1, GR, t => byErr()('X_' + t))[0]), ...cons(3)])]; }],
+  rapida: ['Série rápida', () => { const e = errs().slice(0, 2).map(nErr); return [...e, ...RS.shuffle([...pick(4 - e.length, [...A, ...MATHS], byErr()).map(t => nMath(t)), nEx(pick(1, GR, t => byErr()('X_' + t))[0]), ...cons(2), ...tests(1, pick(1, PARTES, byPct(pct))[0])])]; }],
+  partes: ['Partes do caso', () => PARTES.flatMap(f => tests(1, f))],
   erros: ['Rever erros', () => errs().slice(0, 8).map(nErr)],
   cabeca: ['Contas de cabeça', () => pick(8, A, byErr()).map(t => nMath(t))],
   caso: ['Contas de caso', () => pick(6, MATHS, byErr()).map(t => nMath(t))],
@@ -48,7 +50,7 @@ const SERIES = {
   refs: ['Números de referência', () => refs(8)],
   testes: ['Testes de lógica', () => tests(8)]
 };
-const one = (id, k) => id === 'con' ? ['Conceitos', () => ['q', 'n', 'd'].map(x => nCon(k, x))] : id === 'fam' ? [FAM()[k][0], () => tests(6, k)] : id === 'gra' ? [EXHIBITS[k].n, () => [1, 2, 3].map(() => nEx(k))] : [MATH[k].n, () => Array.from({ length: 6 }, () => nMath(k))];
+const one = (id, k) => id === 'con' ? ['Conceitos', () => ['q', 'n', 'd'].map(x => nCon(k, x))] : id === 'fam' ? [TODAS()[k][0], () => tests(6, k)] : id === 'gra' ? [EXHIBITS[k].n, () => [1, 2, 3].map(() => nEx(k))] : [MATH[k].n, () => Array.from({ length: 6 }, () => nMath(k))];
 
 // ---------- uma série ----------
 function serie(def, redo, sprint) {
@@ -102,14 +104,14 @@ function result() {
   return '<div class="corpo"><h1>' + ok + (ok === 1 ? ' certa em ' : ' certas em ') + D.length + '</h1><p class="lead">' + (run.sprint ? (ok >= best && ok ? 'É o teu melhor resultado em dois minutos.' : 'O teu melhor resultado é ' + best + '.') : mmss(D.reduce((a, x) => a + x.t, 0)) + ' de treino. ' + (D.some(x => !x.ok && x.i.mode === 'num' && x.i.cat !== 'R1') ? 'As contas que falhaste voltam daqui a dois dias, com números novos.' : '')) + '</p><div class="lista">' + D.map(x => '<details class="' + (x.ok ? 'ok' : 'no') + '"><summary><b>' + (x.ok ? 'Certa' : x.dk ? 'Não sabia' : 'Errada') + '</b> ' + esc(x.i.mode === 'num' ? typeName(x.i.cat) : x.i.mode === 'con' ? CONCEPTS[x.i.k].t[0] : x.i.name) + '<em>' + Math.round(x.t) + ' s</em></summary>' + (x.i.mode === 'num' ? '<p lang="' + lang() + '">' + esc(x.i.ask || x.i.q) + '</p><p><b>' + esc(fmt(x.i.ans, x.i.unit)) + '</b></p>' + steps(x.i.steps) : x.i.mode === 'con' ? rw('<p>' + L(x.i.q) + '</p><p><b>' + L(x.i.opts[x.i.right]) + '</b></p><p>' + L(x.i.why) + '</p>') : '<p>' + esc(x.i.why) + '</p>') + '</details>').join('') + '</div></div><div class="baixo"><div class="fim"><button type="button" data-a="fechar">Acabar</button><button type="button" class="main" data-a="outra">Outra série</button></div></div>';
 }
 const row = (a, d, t, s, p) => '<button type="button" class="linha" data-a="' + a + '" data-d="' + d + '"><span><b>' + t + '</b><small>' + s + '</small></span>' + (p == null ? '' : ring(p)) + '</button>';
-const PC = { cabeca: () => all(A.map(pct)), caso: () => all(MATHS.map(pct)), graficos: () => all(GR.map(k => pct('X_' + k))), conceitos: () => all(ORD.map(conceptPct)), testes: () => all(FAMS.map(pct)), refs: () => pct('R1') };
+const PC = { partes: () => all(PARTES.map(pct)), cabeca: () => all(A.map(pct)), caso: () => all(MATHS.map(pct)), graficos: () => all(GR.map(k => pct('X_' + k))), conceitos: () => all(ORD.map(conceptPct)), testes: () => all(FAMS.map(pct)), refs: () => pct('R1') };
 function semana() { const S7 = sessions(), now = new Date(), l = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setDate(now.getDate() - 6 + i); const m = mins(S7.filter(s => s.day === day(d))); return [['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()], m]; }); return '<div class="sem" role="img" aria-label="Minutos por dia nos últimos sete dias: ' + l.map(x => x[0] + ' ' + Math.round(x[1])).join(', ') + '">' + l.map(([n, m], i) => '<span class="' + (i === 6 ? 'hj' : '') + '"><i class="n' + (!m ? 0 : m < 5 ? 1 : m < 12 ? 2 : 3) + '">' + (m ? Math.max(1, Math.round(m)) : '') + '</i>' + n + '</span>').join('') + '</div>'; }
 const solto = () => !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
 const instalar = () => solto() && !scr.fecha ? '<div class="note"><p><b>Instala antes de começares.</b> No Safari, toca em Partilhar e depois em «Adicionar ao ecrã principal». Abre sempre por esse ícone: funciona sem internet, e o que fizeres aqui no Safari não passa para lá.</p><p>' + btn('jafiz', 'Usar assim mesmo', 'quiet') + '</p></div>' : '';
 function treinar() {
   const m = Math.round(mins(today())), e = errs().length;
-  return '<h1>' + (m ? m + ' min hoje' : 'Cinco minutos?') + '</h1>' + semana() + instalar() + '<button type="button" class="main grande" data-a="serie" data-d="rapida">Começar a série rápida<small>8 perguntas: contas, um gráfico e conceitos</small></button>'
-    + '<div class="linhas">' + (e ? row('serie', 'erros', 'Rever erros', e + (e === 1 ? ' conta para repetir' : ' contas para repetir')) : '') + row('sprint', '', 'Dois minutos', 'Quantas contas de cabeça consegues acertar?') + row('serie', 'cabeca', 'Contas de cabeça', 'Percentagens, zeros, crescimento', PC.cabeca()) + row('serie', 'caso', 'Contas de caso', 'Margem, break-even, payback', PC.caso()) + row('serie', 'graficos', 'Ler gráficos', 'Uma conta e o que o gráfico esconde', PC.graficos()) + row('serie', 'conceitos', 'Conceitos', 'Oito perguntas de escolha', PC.conceitos()) + row('serie', 'refs', 'Números de referência', 'População, PIB, famílias', PC.refs()) + row('serie', 'testes', 'Testes de lógica', 'Matrizes, sequências, dedução', PC.testes()) + '</div>';
+  return '<h1>' + (m ? m + ' min hoje' : 'Cinco minutos?') + '</h1>' + semana() + instalar() + '<button type="button" class="main grande" data-a="serie" data-d="rapida">Começar a série rápida<small>8 perguntas: contas, um gráfico, conceitos e uma parte do caso</small></button>'
+    + '<div class="linhas">' + (e ? row('serie', 'erros', 'Rever erros', e + (e === 1 ? ' conta para repetir' : ' contas para repetir')) : '') + row('serie', 'partes', 'Partes do caso', 'Perguntar, planear, apanhar o erro, decidir', PC.partes()) + row('sprint', '', 'Dois minutos', 'Quantas contas de cabeça consegues acertar?') + row('serie', 'cabeca', 'Contas de cabeça', 'Percentagens, zeros, crescimento', PC.cabeca()) + row('serie', 'caso', 'Contas de caso', 'Margem, break-even, payback', PC.caso()) + row('serie', 'graficos', 'Ler gráficos', 'Uma conta e o que o gráfico esconde', PC.graficos()) + row('serie', 'conceitos', 'Conceitos', 'Oito perguntas de escolha', PC.conceitos()) + row('serie', 'refs', 'Números de referência', 'População, PIB, famílias', PC.refs()) + row('serie', 'testes', 'Testes de lógica', 'Matrizes, sequências, dedução', PC.testes()) + '</div>';
 }
 const lg = () => '<div class="lg" role="group" aria-label="Língua da explicação">' + ['pt', 'en'].map(l => '<button type="button" data-a="lingua" data-d="' + l + '" aria-pressed="' + (cl() === l) + '">' + l.toUpperCase() + '</button>').join('') + '</div>';
 function estudar() {
@@ -121,9 +123,9 @@ function estudar() {
 const LIGA = passar('tel');
 function progresso() {
   if (page?.liga) return '<div class="volta">' + btn('tab', '‹ Progresso', 'quiet', 'progresso') + '</div><h1>' + LIGA.title + '</h1>' + LIGA.html();
-  const l = [...[...A, ...MATHS].map(k => [k, MATH[k].n, pct(k), 'mat/' + k]), ...GR.map(k => ['X_' + k, EXHIBITS[k].n, pct('X_' + k), 'gra/' + k]), ...FAMS.map(k => [k, FAM()[k][0], pct(k), 'fam/' + k])].sort((a, b) => a[2] - b[2]), tot = sessions(), n = tot.reduce((a, s) => a + (s.items?.length || 0) + (s.q?.length || 0), 0);
+  const l = [...[...A, ...MATHS].map(k => [k, MATH[k].n, pct(k), 'mat/' + k]), ...GR.map(k => ['X_' + k, EXHIBITS[k].n, pct('X_' + k), 'gra/' + k]), ...PARTES.map(k => [k, nomes()[k][0], pct(k), 'fam/' + k]), ...FAMS.map(k => [k, FAM()[k][0], pct(k), 'fam/' + k])].sort((a, b) => a[2] - b[2]), tot = sessions(), n = tot.reduce((a, s) => a + (s.items?.length || 0) + (s.q?.length || 0), 0);
   const sec = (t, f) => '<h2>' + t + '</h2><div class="linhas">' + l.filter(f).map(x => row('um', x[3], esc(x[1]), note(x[0]), x[2])).join('') + '</div>';
-  return '<h1>Progresso</h1>' + semana() + '<p>' + (n ? n + (n === 1 ? ' pergunta em ' : ' perguntas em ') + Math.max(1, Math.round(mins(tot))) + ' min de treino.' : 'Ainda não respondeste a nada.') + ' Para somar o telemóvel e o computador, passa o treino de um para o outro.</p><p class="acts">' + btn('liga', LIGA.title, 'main') + '</p><p>Em cada grupo, o mais fraco vem primeiro. Toca para o treinar.</p>' + sec('Contas', x => x[3][0] === 'm') + sec('Gráficos', x => x[3][0] === 'g') + sec('Testes de lógica', x => x[3][0] === 'f') + '<h2>Língua das perguntas</h2><p>As correções ficam sempre em português.</p><p class="acts">' + [['mix', 'Inglês'], ['pt', 'Português']].map(([m, t]) => '<button type="button" data-a="modo" data-d="' + m + '" aria-pressed="' + ((prefs().mode === 'pt') === (m === 'pt')) + '">' + t + '</button>').join('') + '</p>';
+  return '<h1>Progresso</h1>' + semana() + '<p>' + (n ? n + (n === 1 ? ' pergunta em ' : ' perguntas em ') + Math.max(1, Math.round(mins(tot))) + ' min de treino.' : 'Ainda não respondeste a nada.') + ' Para somar o telemóvel e o computador, passa o treino de um para o outro.</p><p class="acts">' + btn('liga', LIGA.title, 'main') + '</p><p>Em cada grupo, o mais fraco vem primeiro. Toca para o treinar.</p>' + sec('Contas', x => x[3][0] === 'm') + sec('Gráficos', x => x[3][0] === 'g') + sec('Partes do caso', x => x[0].startsWith('p_')) + sec('Testes de lógica', x => x[3][0] === 'f' && !x[0].startsWith('p_')) + '<h2>Língua das perguntas</h2><p>As correções ficam sempre em português.</p><p class="acts">' + [['mix', 'Inglês'], ['pt', 'Português']].map(([m, t]) => '<button type="button" data-a="modo" data-d="' + m + '" aria-pressed="' + ((prefs().mode === 'pt') === (m === 'pt')) + '">' + t + '</button>').join('') + '</p>';
 }
 const VIEW = { treinar, estudar, progresso };
 function draw() {
