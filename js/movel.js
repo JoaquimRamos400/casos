@@ -11,6 +11,7 @@ import { FAM, feeder, blank, itemHTML, mark, explain, input, rec } from './aptro
 import { ring, pct, conceptPct, all, note, FAMS, MATHS } from './ready.js';
 import { book, slow, ORD } from './livro.js';
 import { passar } from './passar.js';
+import { marca, onde, seguir } from './marca.js';
 
 const app = $('app'), tabs = $('tabs'), A = Object.keys(MATH).filter(k => k[0] === 'A'), GR = Object.keys(EXHIBITS), RS = RNG(newSeed());
 const li = () => cl() === 'en' ? 1 : 0, T = (pt, en) => li() ? en : pt, L = a => esc(a[li()]), rw = h => '<div lang="' + T('pt-PT', 'en') + '">' + h + '</div>';
@@ -114,8 +115,8 @@ const lg = () => '<div class="lg" role="group" aria-label="Língua da explicaç�
 function estudar() {
   if (page?.k) { const k = page.k, c = CONCEPTS[k], i = ORD.indexOf(k), n = ORD[i + 1]; return '<div class="volta">' + btn('ler', '‹ Estudar', 'quiet') + lg() + '</div>' + rw('<h1>' + L(c.t) + '</h1><p class="lead">' + L(c.d) + '</p>' + slow(k, li()) + '<div class="paper"><b>' + L(c.f) + '</b></div><h2>' + T('Exemplo', 'Example') + '</h2><p>' + L(c.x) + '</p><details><summary>' + T('Tenta e depois vê a resolução', 'Try it, then see the solution') + '</summary>' + steps(c.s[li()]) + '</details><h2>' + T('Cuidado', 'Watch out') + '</h2><p>' + L(c.m) + '</p><p class="acts">' + btn('um', T('Três perguntas sobre isto', 'Three questions on this'), 'main', 'con/' + k) + (MATH[c.ex] ? btn('um', T('Seis contas deste tipo', 'Six sums of this type'), '', 'mat/' + c.ex) : '') + '</p>' + (n ? '<p>' + btn('ler', T('A seguir: ', 'Next: ') + L(CONCEPTS[n].t) + ' ›', 'quiet', 'k/' + n) + '</p>' : '')); }
   const B = book(li()), c = page?.c && B.find(x => x.id === page.c);
-  if (c) { const i = B.indexOf(c), n = B[i + 1]; return '<div class="volta">' + btn('ler', '‹ Estudar', 'quiet') + lg() + '</div>' + rw('<div class="bk"><h1>' + c.t + '</h1>' + c.h + (c.a ? c.a.map(a => a.h).join('') : '') + '</div>' + (n ? '<p>' + btn('ler', T('A seguir: ', 'Next: ') + n.t + ' ›', '', 'c/' + n.id) + '</p>' : '')); }
-  return '<div class="volta"><h1>Estudar</h1>' + lg() + '</div>' + rw(Object.keys(GROUPS).map(g => '<h2>' + L(GROUPS[g]) + '</h2><div class="linhas">' + ORD.filter(k => CONCEPTS[k].g === g).map(k => row('ler', 'k/' + k, L(CONCEPTS[k].t), L(CONCEPTS[k].d), conceptPct(k))).join('') + '</div>').join('') + '<h2>' + T('Livro de estudo', 'Study book') + '</h2><div class="linhas">' + B.map((c, i) => row('ler', 'c/' + c.id, (i ? i + '. ' : '') + c.t, '')).join('') + '</div>');
+  if (c) { const i = B.indexOf(c), n = B[i + 1]; return '<div class="volta">' + btn('ler', '‹ Estudar', 'quiet') + lg() + '</div>' + rw('<div class="bk" data-cap="' + c.id + '"><h1>' + c.t + '</h1>' + c.h + (c.a ? c.a.map(a => a.h).join('') : '') + '</div>' + (n ? '<p>' + btn('ler', T('A seguir: ', 'Next: ') + n.t + ' ›', '', 'c/' + n.id) + '</p>' : '')); }
+  return '<div class="volta"><h1>Estudar</h1>' + lg() + '</div>' + (onde(0) ? '<button type="button" class="main grande" data-a="cont">Continuar a ler<small>' + esc(onde(li())) + '</small></button>' : '') + rw(Object.keys(GROUPS).map(g => '<h2>' + L(GROUPS[g]) + '</h2><div class="linhas">' + ORD.filter(k => CONCEPTS[k].g === g).map(k => row('ler', 'k/' + k, L(CONCEPTS[k].t), L(CONCEPTS[k].d), conceptPct(k))).join('') + '</div>').join('') + '<h2>' + T('Livro de estudo', 'Study book') + '</h2><div class="linhas">' + B.map((c, i) => row('ler', 'c/' + c.id, (i ? i + '. ' : '') + c.t, '')).join('') + '</div>');
 }
 const LIGA = passar('tel');
 function progresso() {
@@ -142,10 +143,10 @@ document.addEventListener('visibilitychange', () => { if (!run) return; if (docu
 
 const ACT = {
   tab(d) { tab = d; page = null; draw(); scrollTo(0, 0); }, serie(d) { serie(SERIES[d], () => ACT.serie(d === 'erros' && !errs().length ? 'rapida' : d)); }, sprint() { serie(['Dois minutos'], ACT.sprint, true); },
-  um(d) { const [a, k] = d.split('/'); serie(one(a, k), () => ACT.um(d)); }, ler(d) { const [a, k] = (d || '').split('/'); page = a ? { [a]: k } : null; tab = 'estudar'; draw(); scrollTo(0, 0); },
+  um(d) { const [a, k] = d.split('/'); serie(one(a, k), () => ACT.um(d)); }, ler(d) { const [a, k] = (d || '').split('/'); page = a ? { [a]: k } : null; tab = 'estudar'; draw(); scrollTo(0, 0); seguir(); }, cont() { page = { c: marca().c }; tab = 'estudar'; draw(); scrollTo(0, 0); seguir(true); },
   key, ok() { if (run.res || !/\d/.test(run.txt)) return; const r = check(run.cur, run.txt); if (r.kind !== 'vazio') answer(r); }, naosei() { if (!run.res) answer({ ok: false, dk: true, kind: 'dk', msg: '', ans: -1 }); }, opt(d) { if (!run.res) answer({ ok: +d === run.cur.right, a: +d }); },
   seg: next, sair() { if (run.done.length) { run.over = true; draw(); scrollTo(0, 0); } else quit(); }, fechar: quit, liga() { page = { liga: 1 }; draw(); scrollTo(0, 0); LIGA.shown(); }, ...LIGA.act, outra() { run.redo(); },
-  lingua(d) { setPrefs({ concept: d }); draw(); }, modo(d) { setPrefs({ mode: d }); draw(); }, jafiz() { scr.fecha = 1; draw(); }
+  lingua(d) { const y = scrollY; setPrefs({ concept: d }); draw(); scrollTo(0, y); seguir(); }, modo(d) { setPrefs({ mode: d }); draw(); }, jafiz() { scr.fecha = 1; draw(); }
 };
 const APT = input(() => ({ i: run?.cur?.mode === 'apt' && !run.over ? run.cur : null, st: run?.st, res: run?.res }), r => answer(r), () => { const y = scrollY; draw(); scrollTo(0, y); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, d = b.dataset.d; if (ACT[a]) ACT[a](d); else if (APT[a] && run) APT[a](b, d); });
