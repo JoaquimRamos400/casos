@@ -1,0 +1,47 @@
+// Página de estudo dos conceitos e quiz. O texto segue o botão PT/EN desta página e não o modo de língua do resto.
+import { esc, RNG, newSeed } from './core.js';
+import { CONCEPTS, GROUPS } from './concepts.js';
+import { slow } from './livro.js';
+import { ENGINES } from './cases.js';
+import { prefs } from './store.js';
+import { btn, save, nav, sessions } from './ui.js';
+import { ui } from './apt.js';
+import { conceptPct, ring, panel, all } from './ready.js';
+export const cl = () => prefs().concept || prefs().ui, KEYS = Object.keys(GROUPS).flatMap(g => Object.keys(CONCEPTS).filter(k => CONCEPTS[k].g === g));
+const L = a => esc(a[cl() === 'en' ? 1 : 0]), T = (pt, en) => cl() === 'en' ? en : pt, raw = h => '<div data-raw lang="' + (cl() === 'en' ? 'en' : 'pt-PT') + '">' + h + '</div>';
+export const toggle = () => '<div class="lg" role="group" data-raw aria-label="' + T('Língua da explicação', 'Language of the explanation') + '">' + ['pt', 'en'].map(l => '<button type="button" data-a="clang" data-d="' + l + '" aria-pressed="' + (cl() === l) + '" aria-label="' + (l === 'pt' ? 'Português' : 'English') + '">' + l.toUpperCase() + '</button>').join('') + '</div>';
+export const conceptAll = () => all(KEYS.map(conceptPct));
+export function conceitos() {
+  const P = Object.fromEntries(KEYS.map(k => [k, conceptPct(k)]));
+  return '<section class="band">' + toggle() + '<h1>' + ui('Conceitos', 'Concepts') + '</h1><p class="lead">' + ui('Para estudar e para relembrar. Cada conceito tem a explicação, a fórmula, um exemplo resolvido e exercícios.', 'To study and to refresh. Each concept has an explanation, the formula, a worked example and exercises.') + '</p>' + panel({ title: ui('Conceitos que dominas', 'Concepts you master'), p: conceptAll(), list: KEYS.map(k => [k, CONCEPTS[k].t[prefs().ui === 'en' ? 1 : 0], P[k]]), acts: btn('geral', ui('Teste geral: 28 perguntas', 'General test: 28 questions').replace('28', KEYS.length), 'main', 'conceitos') + btn('cquiz', ui('Quiz de 10 perguntas', '10-question quiz')) + btn('concept', ui('Estudar o mais fraco', 'Study the weakest'), '', [...KEYS].sort((a, b) => P[a] - P[b])[0]) }) + '</section>'
+    + Object.keys(GROUPS).map((g, i) => '<section class="band ' + (i % 2 ? '' : 'alt') + '">' + raw('<h2>' + L(GROUPS[g]) + '</h2><div class="tiles">' + KEYS.filter(k => CONCEPTS[k].g === g).map(k => '<button type="button" class="tile" data-a="concept" data-d="' + k + '">' + ring(P[k]) + '<b>' + L(CONCEPTS[k].t) + '</b><span>' + L(CONCEPTS[k].d) + '</span></button>').join('') + '</div>') + '</section>').join('');
+}
+export const brief = k => { const c = CONCEPTS[k]; return '<details><summary>' + ui('O que é: ', 'What it is: ') + esc(c.t[ui(0, 1)]) + '</summary>' + raw('<p>' + L(c.d) + ' ' + L(c.w) + '</p><p><b>' + L(c.f) + '</b></p>') + '</details>'; };
+export function conceptRoom(k) {
+  const c = CONCEPTS[k], i = KEYS.indexOf(k), go = d => KEYS[(i + d + KEYS.length) % KEYS.length], st = l => l[cl() === 'en' ? 1 : 0];
+  const R = { get title() { return ui('Conceitos', 'Concepts'); }, act: {}, html: () => toggle() + raw('<h1>' + L(c.t) + '</h1><div class="ready">' + ring(conceptPct(k)) + '<p class="lead">' + L(c.d) + '</p></div><h2>' + T('Explicação', 'Explanation') + '</h2>' + slow(k, cl() === 'en' ? 1 : 0) + '<div class="paper"><b>' + L(c.f) + '</b></div><h2>' + T('Exemplo', 'Example') + '</h2><p>' + L(c.x) + '</p><details><summary>' + T('Tenta primeiro e depois vê a resolução', 'Try it first, then see the solution') + '</summary><ol class="steps">' + st(c.s).map(s => '<li>' + esc(s) + '</li>').join('') + '</ol></details><h2>' + T('Onde aparece', 'Where it comes up') + '</h2><p>' + L(c.c) + '</p><p class="note"><b>' + T('Cuidado.', 'Watch out.') + '</b> ' + L(c.m) + '</p><h2>' + T('Praticar', 'Practise') + '</h2><p class="acts">' + btn('cquiz', T('Três perguntas sobre isto', 'Three questions on this'), 'main', k) + (c.ex ? btn('cx', c.ex === 'S1' ? T('Fazer uma estimativa', 'Do a market estimate') : T('Seis contas deste tipo', 'Six sums of this type'), '', k) : c.sk ? btn('cx', T('Treinar com um caso curto', 'Train with a short case'), '', k) : '') + '</p>')
+      + (c.eng ? '<h3>' + ui('Casos onde isto decide a resposta', 'Cases where this decides the answer') + '</h3><p class="acts">' + c.eng.map(e => btn('tocase', esc(ENGINES[e].engine), '', e)).join('') + '</p>' : '') + raw('<p class="acts next">' + btn('concept', '← ' + L(CONCEPTS[go(-1)].t), 'quiet', go(-1)) + btn('concept', L(CONCEPTS[go(1)].t) + ' →', 'quiet', go(1)) + '</p>') };
+  return R;
+}
+// Três perguntas por conceito: aplicar (q), dizer o que é (n) e reconhecer pela definição (d).
+const KIND3 = ['q', 'n', 'd'];
+export function quizItem(k, kind, r) {
+  const c = CONCEPTS[k]; let q, o;
+  if (kind === 'q') { q = c.q; o = c.o; } else { const same = KEYS.filter(x => x !== k && CONCEPTS[x].g === c.g), rest = KEYS.filter(x => x !== k && CONCEPTS[x].g !== c.g), pick = [...r.shuffle(same), ...r.shuffle(rest)].slice(0, 3), f = kind === 'n' ? 'd' : 't'; o = [c[f], ...pick.map(x => CONCEPTS[x][f])]; q = kind === 'n' ? ['O que quer dizer «' + c.t[0] + '»?', 'What does “' + c.t[1] + '” mean?'] : ['Que conceito é este? «' + c.d[0] + '»', 'Which concept is this? “' + c.d[1] + '”']; }
+  const ord = r.shuffle([0, 1, 2, 3]); return { k, kind, q, opts: ord.map(i => o[i]), right: ord.indexOf(0), why: kind === 'q' ? c.y : c.w, time: kind === 'q' ? 45 : 25, id: k + '-' + kind };
+}
+export function quizRoom(only, max = 10) {
+  const r = RNG(newSeed()), seen = {}; for (const s of sessions()) if (s.kind === 'concept') for (const a of s.q || []) seen[a.id] = (seen[a.id] || 0) + (a.ok ? 2 : 1);
+  const pool = only ? KIND3.map(x => [only, x]) : r.shuffle(KEYS.flatMap(k => KIND3.map(x => [k, x]))).sort((a, b) => (seen[a.join('-')] || 0) - (seen[b.join('-')] || 0)), pickd = []; for (const p of pool) if (pickd.length < max && (only || !pickd.some(x => x[0] === p[0]))) pickd.push(p);
+  const items = pickd.map(([k, x]) => quizItem(k, x, r)), A = []; let n = items.length, i = 0, ans = null, t0 = Date.now();
+  const opt = (x, j, a) => '<button type="button" class="op ' + (a == null ? '' : j === x.right ? 'good' : j === a ? 'bad' : '') + '" data-a="cpick" data-d="' + j + '"' + (a == null ? '' : ' disabled') + '>' + L(x.opts[j]) + '</button>';
+  const store = () => save({ kind: 'concept', title: 'Quiz de conceitos', secs: A.reduce((t, y) => t + y.s, 0), score: A.filter(y => y.ok).length, of: n, q: A });
+  // No teste geral, as famílias de conceitos da pior para a melhor.
+  const groups = () => { const by = {}; items.slice(0, n).forEach((x, j) => { const y = by[CONCEPTS[x.k].g] ||= { n: 0, ok: 0 }; y.n++; y.ok += A[j].ok ? 1 : 0; }); return '<table class="data"><thead><tr><th>' + T('Grupo', 'Group') + '</th><th>' + T('Certas', 'Right') + '</th></tr></thead><tbody>' + Object.entries(by).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n).map(([g, y]) => '<tr><th scope="row">' + L(GROUPS[g]) + '</th><td>' + y.ok + T(' de ', ' of ') + y.n + '</td></tr>').join('') + '</tbody></table>'; };
+  const fin = a => { if (ans != null) return; ans = a; const x = items[i]; A.push({ f: 'c_' + x.k, l: 1, ok: a === x.right, s: Math.round((Date.now() - t0) / 100) / 10, g: x.time, c: .25, id: x.id, ...(a < 0 ? { dk: 1 } : {}) }); if (A.length === n) store(); R.keep(); };
+  const R = { get title() { return max > 10 ? ui('Teste geral de conceitos', 'General test: concepts') : ui('Quiz de conceitos', 'Concept quiz'); }, guard: () => A.length > 0 && A.length < n, html() {
+      if (i >= n) return toggle() + raw('<h2>' + A.filter(y => y.ok).length + T(' certas em ', ' right out of ') + n + '</h2><p>' + T('Estuda os que falhaste e repete amanhã: a mesma pergunta só volta a contar para a rodinha no dia seguinte.', 'Study the ones you missed and try again tomorrow: the same question only counts for the ring again on the next day.') + '</p>' + (max > 10 ? groups() : '') + '<div class="tiles">' + [...new Set(items.slice(0, n).map((x, j) => [x.k, A[j].ok]).sort((a, b) => a[1] - b[1]).map(x => x[0]))].map(k => '<button type="button" class="tile" data-a="concept" data-d="' + k + '">' + ring(conceptPct(k)) + '<b>' + L(CONCEPTS[k].t) + '</b><span>' + (items.slice(0, n).every((x, j) => x.k !== k || A[j].ok) ? T('Certa', 'Right') : T('A rever', 'To review')) + '</span></button>').join('') + '</div><p class="acts">' + (max > 10 ? btn('geral', T('Outro teste geral', 'Another general test'), 'main', 'conceitos') : btn('cquiz', T('Outro quiz', 'Another quiz'), 'main')) + btn('home', T('Voltar', 'Back')) + '</p>');
+      const x = items[i]; return toggle() + raw('<p class="meta">' + (i + 1) + T(' de ', ' of ') + n + '</p><p class="qq">' + L(x.q) + '</p><div class="opts col">' + x.opts.map((_, j) => opt(x, j, ans)).join('') + '</div>' + (ans == null ? '<p>' + btn('cdk', T('Não sei', 'I don’t know'), 'quiet') + (max > 10 ? btn('cend', T('Acabar agora', 'Stop here'), 'quiet') : '') + '</p>' : '<div class="res ' + (ans === x.right ? 'ok' : 'no') + '" role="status"><h3>' + (ans === x.right ? T('Certo', 'Right') : ans < 0 ? T('Fica a saber', 'Now you know') : T('Errado', 'Wrong')) + '</h3><p>' + L(x.why) + '</p></div><p>' + btn('cnx', i + 1 < n ? T('Seguinte', 'Next') : T('Ver resultado', 'See result'), 'main') + '</p>')); },
+    shown() { }, act: { cpick(_, d) { fin(+d); }, cdk() { fin(-1); }, cend() { if (!A.length) return nav.home(); n = A.length; store(); i = n; R.draw(); }, cnx() { i++; ans = null; t0 = Date.now(); R.draw(); } } };
+  return R;
+}
